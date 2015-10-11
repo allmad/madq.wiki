@@ -16,17 +16,15 @@ We abstract a directory to a `volume`. A `volume` can has multiple `files`(topic
 
 ## Layout
 
-```
-SuperBlock [NormalBlock]
-    SuperBlock => MetaData [Index]
-        MetaData => Checkpoint BlockBit
-           Checkpoint => int64
-           BlockBit => int64
-        Index => Key IndirectIndex
-           Key => int64
-           IndirectIndex => int64
-    NormalBlock => Index | Inode | Data
-        Index =>
-        Inode =>
-        Data =>
-```
+* `SuperBlock` `[NormalBlock]`
+  * SuperBlock » `MetaData` `[Index]`
+    * MetaData » `Checkpoint` `BlockBit`
+      * Checkpoint » int64
+      * BlockBit » int64
+    * Index » `Key` `IndirectIndex`
+      * Key » int64
+      * IndirectIndex » int64
+  * NormalBlock » `Index` | `Inode` | `Data`
+      * Index »
+      * Inode »
+      * Data »
