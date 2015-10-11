@@ -1,5 +1,3 @@
-# LFS Implementation
-
 LFS is stand for Log-structure FileSystem
 
 * **What's the problems that without LFS?**  
