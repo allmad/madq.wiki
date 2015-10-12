@@ -13,8 +13,17 @@ We abstract a directory to a `volume`. A `volume` can has multiple `files`(topic
 * Superblock
 * Checkpoint
 * Inode
+* Block
+  * 4KB
 
 ## Layout
+
+* Area
+```
++---------------------------+------------------------------------------------------------------+
+| Reserved Area (64 blocks) | Data Area (all of remaining blocks)                              |
++---------------------------+------------------------------------------------------------------+
+```
 
 * `SuperBlock` `[NormalBlock]`
   * SuperBlock » `MetaData` `[Index]`
