@@ -20,9 +20,9 @@ We abstract a directory to a `volume`. A `volume` can has multiple `files`(topic
 
 * Area
 ```
-+---------------------------+------------------------------------------------------------------+
-| Reserved Area (64 blocks) | Data Area (all of remaining blocks)                              |
-+---------------------------+------------------------------------------------------------------+
++---------------------------+-------------------------------------------+
+| Reserved Area (64 blocks) | Data Area (all of remaining blocks)       |
++---------------------------+-------------------------------------------+
 ```
 
 * `SuperBlock` `[NormalBlock]`
