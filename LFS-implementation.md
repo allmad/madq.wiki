@@ -19,19 +19,27 @@ We abstract a directory to a `volume`. A `volume` can has multiple `files`(topic
 ```
 
 * Superblock  
-  `fsmq` store metadata of volume on a big block called Superblock, only Superblock can stored in `Reserved Area`. We also store the index of `Inode` into Superblock.
+  `fsmq` store metadata of volume on a big block called Superblock, only Superblock can stored in `Reserved Area`. We also store the index of `Inode` into Superblock.  
+  ```{go}
+  type Superblock struct {
+      MetaData struct {
+          ByteOrder  int64 // 0: little endian, 1: big endian
+          Version    int64
+          BlockBit   int64
+          CheckPoint int64
+      }
+      // padding to 1024
+      IndirectAddr []int64
+  }
+  ```
+
 
 * `IndirectSuperblock` store in `Data Area`, contains a number of `InodeIndex` so its size can just fits a block.
-
-* `SuperBlock` `[NormalBlock]`
-  * SuperBlock » `MetaData` `[Index]`
-    * MetaData » `Checkpoint` `BlockBit`
-      * Checkpoint » int64
-      * BlockBit » int64
-    * Index » `Key` `IndirectIndex`
-      * Key » int64
-      * IndirectIndex » int64
-  * NormalBlock » `Index` | `Inode` | `Data`
-      * Index »
-      * Inode »
-      * Data »
+  ```{go}
+  type IndirectSuperblock []InodeIndex
+  type InodeIndex struct {
+      Name    InodeName
+      Address int64
+  }
+  type InodeName [24]byte
+  ```
