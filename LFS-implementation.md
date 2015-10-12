@@ -21,7 +21,7 @@ We abstract a directory to a `volume`. A `volume` can has multiple `files`(topic
 * Superblock  
   `fsmq` store metadata of volume on a big block called Superblock, only Superblock can stored in `Reserved Area`. We also store the index of `Inode` into Superblock.
 
-* IndirectSuperblock store in `Data Area`, contains a number of `InodeIndex` so its size can just fit a block.
+* `IndirectSuperblock` store in `Data Area`, contains a number of `InodeIndex` so its size can just fits a block.
 
 * `SuperBlock` `[NormalBlock]`
   * SuperBlock » `MetaData` `[Index]`
