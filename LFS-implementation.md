@@ -9,21 +9,19 @@ i.e. instant messaging, if we create one or more topics for every users and it h
 * **Why we can create millions of topics via LFS**  
 We abstract a directory to a `volume`. A `volume` can has multiple `files`(topics). No matter how many `files` which `volume` has, `volume` do not need to open file descriptions for each files.
 
-## Concept
-* Superblock
-* Checkpoint
-* Inode
-* Block
-  * 4KB
-
 ## Layout
 
 * Area
 ```
-+---------------------------+-------------------------------------------+
-| Reserved Area (64 blocks) | Data Area (all of remaining blocks)       |
-+---------------------------+-------------------------------------------+
++---------------------------+------------------------------------------+
+| Reserved Area (64 blocks) | Data Area (all of remaining blocks)      |
++---------------------------+------------------------------------------+
 ```
+
+* Superblock  
+  `fsmq` store metadata of volume on a big block called Superblock, only Superblock can stored in `Reserved Area`. We also store the index of `Inode` into Superblock.
+
+* IndirectSuperblock store in `Data Area`, contains a number of `InodeIndex` so its size can just fit a block.
 
 * `SuperBlock` `[NormalBlock]`
   * SuperBlock » `MetaData` `[Index]`
