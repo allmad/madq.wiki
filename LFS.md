@@ -187,9 +187,20 @@ LFS provides sequence writing and random reading. Every `Volume`  use their own 
   3. update addresses of the lastest `Indirect Inode`
   4. write whole `Reserved Area` to disk
 
+  ​
+
 ## Read Behaviour
 
+* ReadAt(TopicName string, Offset int64, data []byte) (int, error)
 
+  1. Read the content of `Root Directory` , get the inode number by `TopicName`.
+  2. According to the inode number, find inode from `Inode Table`/`Indirect Inode Table` .
+  3. If we can find the block address in `Inode`/`Indirect Inode`, just get it. If not, we need to follow the `Inode.IndirectBlock` one by one to determine the address of the block.
+  4. copy the data to `data` .
+
+* Read from buffer
+
+  The newest data maybe still buffering in memory, which can't be found in disk. So buffer need to be readable as it's persist in disk.
 
 
 
