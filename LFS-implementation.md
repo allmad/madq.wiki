@@ -1,12 +1,11 @@
 LFS is stand for Log-structure FileSystem
 
-LFS provides sequence writing and random reading. Every `Volume`  use their own LFS, every `Topic` belongs to same `Volume` will write together. It's lightweight enough to create thousands even millions of `Topics`  in one `Volume`.
+LFS provides sequence writing and random reading. Every `Volume`  use their own LFS, every `Topic` belongs to same `Volume` will be write together. It's lightweight enough to create thousands even millions of `Topics`  in one `Volume`.
 
 ## Concept
 
-* **Block**
+* **Block** (4KB)
 
-  4k bytes
 
 * **Overview**
 
@@ -16,7 +15,7 @@ LFS provides sequence writing and random reading. Every `Volume`  use their own 
   +---------------+------------------------------------------+
   ```
 
-* **Reserved Area** (64 blocks)
+* **Reserved Area** (64 blocks = 256 KB)
 
   ```
   +----------------+---------------------+---------------------------+
@@ -25,10 +24,11 @@ LFS provides sequence writing and random reading. Every `Volume`  use their own 
                    |     1,054 files     |      1,048,576 files      |
                    +---------------------+---------------------------+
   ```
+  Data in `Reserved Area` can overwrite directly (write whole area every 1 minute).
 
 * **Data Area**
 
-  Size: unlimit
+  data modified by append
 
 * **Superblock** (1 block)
 
@@ -40,26 +40,44 @@ LFS provides sequence writing and random reading. Every `Volume`  use their own 
 
   Checkpoint: the address of the last scaned which to create the index of Inode.
 
-* **Indirect Inode Table** (1 block)
-
-  ```
-  +------------------------+
-  | Address of Inode [512] |
-  +------------------------+
-  ```
-
 
 * **Inode** (128 bytes)
 
   ```
-  +-------------------------------------------------+
-  |                   Inode Table                   |
-  +---------+------------------+--------------------+
-  | End [8] | BlockMeta [8*14] | Indirect Block [8] |
-  +---------+------------------+--------------------+
+  +-------------------------------------------------------------+
+  |             Inode Table [32 Inode / block]                  |
+  +-----------+---------+------------------+--------------------+
+  | Create[8] | End [8] | BlockMeta [8*13] | Indirect Block [8] |
+  +-----------+---------+------------------+--------------------+
+  | ...       | ...     | ...              | ...                |
+  +-----------+---------+------------------+--------------------+
   ```
 
   `Indirect Block` : the address of the lastest `Indirect Block`.
+
+  > Modified by overwritten
+
+* **Indirect Inode Table**
+
+  ```
+  +--------------------------------------+
+  | Indirect Inode Table [512 / block]   |
+  +--------------------------------------+
+  | address to `Indirect Inode` [8]      |
+  +--------------------------------------+
+  | ...                                  |
+  +--------------------------------------+
+  ```
+
+* **Indirect Inode** (128 byte)
+
+  ```
+  +----------+-----------+--------+-----------------+-------------------+
+  | Magic[4] | Create[8] | End[4] | BlockMeta[8*13] | Indirect Block[8] |
+  +----------+-----------+--------+-----------------+-------------------+
+  ```
+
+  > `Indirect Inode` can modified by append to Data Area
 
 * **Indirect Block** (128 bytes)
 
@@ -92,15 +110,98 @@ LFS provides sequence writing and random reading. Every `Volume`  use their own 
 
 
 
+
+
 ## Goal
 
 * Each files can be very large.
 
 
 
-## Write
 
-Flush every 10 Milliseconds.
+
+## Write Behaviour
+
+* When to flush?
+
+  At least 10 ms to buffer or the buffer is full. 
+
+* Buffer
+
+  There is only one buffer for each Volume and its size is 8MB.
+
+  Multiple data blocks which belongs to different files can write to the same buffer but they are separated by Block. For example:
+
+  1. write 10 bytes to `/a`
+
+     ```
+     +---------+
+     | block 1 |
+     +---------+
+     | 10 / 4k |
+     +---------+
+     ```
+
+  2. write 13 bytes to `/b`
+
+     ```
+     +---------+---------+
+     | block 1 | block 2 |
+     +---------+---------+
+     | 10 / 4k | 13 / 4k |
+     +---------+---------+
+     ```
+
+  3. write 2038 bytes to `/a` again
+
+     ```
+     +---------+---------+
+     | block 1 | block 2 |
+     +---------+---------+
+     | 2k / 4k | 13 / 4k |
+     +---------+---------+
+     ```
+
+  4. write 3k bytes to `/a` again
+
+     ```
+     +---------+---------+---------+
+     | block 1 | block 2 | block 3 |
+     +---------+---------+---------+
+     | 4k / 4k | 13 / 4k | 1k / 4k |
+     +---------+---------+---------+
+     |   /a    |   /b    |   /a    |
+     +---------+---------+---------+
+     ```
+
+* Appending Inode
+
+  When it's going to flush to disk, Inode will try to append to block which belongs to the file that Inode points to. If there is not enough space to fit a Inode (less than 128B), it will appends to the last block.
+
+* Inode Index
+
+  The index of Inode will be updated periodicity (1 mins). 
+
+  1. update checkpoint to the current length of blocks to `Reserved Area (in memory)`
+  2. update the lastest `Indirect Block` for each Inode
+  3. update addresses of the lastest `Indirect Inode`
+  4. write whole `Reserved Area` to disk
+
+## Read Behaviour
+
+
+
+
+
+## Garbage Collection
+
+* Root Directory
+
+  rewrite a new one in the front.
+
+* Indirect Inode
+
+  write a new one and modify `Indirect Inode Table`
 
 
 
