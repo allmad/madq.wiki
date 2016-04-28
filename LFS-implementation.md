@@ -1,6 +1,6 @@
 LFS is stand for Log-structure FileSystem
 
-LFS provides sequence disk write and random disk read. Every `Volume`  use their own LFS, every `Topic` belongs to same `Volume` will write together. It's lightweight enough to create thousands even millions of `Topics`  in one `Volume`.
+LFS provides sequence writing and random reading. Every `Volume`  use their own LFS, every `Topic` belongs to same `Volume` will write together. It's lightweight enough to create thousands even millions of `Topics`  in one `Volume`.
 
 ## Concept
 
@@ -19,11 +19,11 @@ LFS provides sequence disk write and random disk read. Every `Volume`  use their
 * **Reserved Area** (64 blocks)
 
   ```
-  +----------------+-----------------+--------------------------+
-  | Superblock [1] | InodeTable [47] | Indirect InodeTable [16] |
-  +----------------+-----------------+--------------------------+
-                   |   6,016 files   |     1,048,576 files      |
-                   +-----------------+--------------------------+
+  +----------------+---------------------+---------------------------+
+  | Superblock [1] | Inode Table [47*32] | Indirect Inode Table [16] |
+  +----------------+---------------------+---------------------------+
+                   |     1,054 files     |      1,048,576 files      |
+                   +---------------------+---------------------------+
   ```
 
 * **Data Area**
@@ -33,37 +33,74 @@ LFS provides sequence disk write and random disk read. Every `Volume`  use their
 * **Superblock** (1 block)
 
   ```
-  +---------+------------------------------+
-  | Version | padding                      |
-  +---------+------------------------------+
+  +---------+------------+-----------------+
+  | Version | Checkpoint | Padding         |
+  +---------+------------+-----------------+
   ```
 
-* **InodeTable** (1 block)
+  Checkpoint: the address of the last scaned which to create the index of Inode.
 
-  Each InodeTable can store 128 files.
-
-  ```
-  +------------------+
-  | InodeIndex [128] |
-  +------------------+
-  ```
-
-* **Indirect InodeTable** (1 block)
+* **Indirect Inode Table** (1 block)
 
   ```
-  +-----------------------------+
-  | Address of InodeIndex [512] |
-  +-----------------------------+
+  +------------------------+
+  | Address of Inode [512] |
+  +------------------------+
   ```
 
-  The Address of Indirect InodeTable is pointed to `Data Area`, it means those `InodeIndex` are stored in `Data Area` instead of `Reserved Area`
 
-* **InodeIndex** (32 bytes)
+* **Inode** (128 bytes)
 
   ```
-  +------+---------+
-  | Name | Address |
-  +------+---------+
-  |  24  |    8    |
-  +------+---------+
+  +-------------------------------------------------+
+  |                   Inode Table                   |
+  +---------+------------------+--------------------+
+  | End [8] | BlockMeta [8*14] | Indirect Block [8] |
+  +---------+------------------+--------------------+
   ```
+
+  `Indirect Block` : the address of the lastest `Indirect Block`.
+
+* **Indirect Block** (128 bytes)
+
+  ```
+                        +---------------------+          +---------------+
+                        |      Size Range     |          |    12 * 8     |
+  +-----------+---------+-----------+---------+----------+---------------+
+  | Magic [4] | Ino [4] | Start [8] | End [8] | Prev [8] | BlockMeta [8] |
+  +-----------+---------+-----------+---------+----------+---------------+
+  ```
+
+  * `Prev` : The address of previous `Indirect Block`
+  * `BlockMeta` : padding [12bit] + length [52bit]
+
+* **Root Directory**
+
+  INode Number: `0` 
+
+  Storing the mapping of `Name` and `INode Number`, as a file. Which will cache in memory.
+
+  ```
+  +-----------+------------------+
+  | Name [28] | INode Number [4] |
+  +-----------+------------------+
+  | ...       | ...              |
+  +-----------+------------------+
+  ```
+
+* more
+
+
+
+## Goal
+
+* Each files can be very large.
+
+
+
+## Write
+
+Flush every 10 Milliseconds.
+
+
+
