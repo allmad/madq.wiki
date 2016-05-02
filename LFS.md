@@ -1,6 +1,6 @@
 LFS is stand for Log-structure FileSystem
 
-LFS provides sequence writing and random reading. Every `Volume`  use their own LFS, every `Topic` belongs to same `Volume` will be write together. It's lightweight enough to create thousands even millions of `Topics`  in one `Volume`.
+LFS is a filesystem in which data and metadata are written sequentially. Every `Volumes`  use their own LFS, every `Topics` belongs to the same `Volume` will be written together. It's lightweight enough to create thousands even millions of `Topics`  in one `Volume`.
 
 ## Concept
 
@@ -10,25 +10,27 @@ LFS provides sequence writing and random reading. Every `Volume`  use their own 
 * **Overview**
 
   ```
-  +---------------+------------------------------------------+
-  | Reserved Area | Data Area                                |
-  +---------------+------------------------------------------+
+  +------------------------------------+---------------+
+  |        Reserved Area [128]         | Data Area [∞] |
+  +------------+-----------------------+---------------+
+  | Superblock |  Indirect InodeTable  |
+  +------------+-----------------------+
+               | Address of InodeTable |
+               +-----------------------+
+               | ...                   |
+               +-----------------------+
   ```
 
-* **Reserved Area** (64 blocks = 256 KB)
+* **Reserved Area** (128 blocks = 512 KB)
 
   ```
-  +----------------+---------------------+---------------------------+
-  | Superblock [1] | Inode Table [47*32] | Indirect Inode Table [16] |
-  +----------------+---------------------+---------------------------+
-                   |     1,054 files     |      1,048,576 files      |
-                   +---------------------+---------------------------+
+  +----------------+------------------------------+
+  | Superblock [1] |  Indirect Inode Table [127]  |
+  +----------------+------------------------------+
+                   | 127(block) * 512(addr/block) |
+                   +------------------------------+
   ```
-  Data in `Reserved Area` can overwrite directly (write whole area every 1 minute).
-
-* **Data Area**
-
-  data modified by append
+  Data in `Reserved Area` can be overwrite directly (write whole area every 1 minute).
 
 * **Superblock** (1 block)
 
@@ -40,56 +42,34 @@ LFS provides sequence writing and random reading. Every `Volume`  use their own 
 
   Checkpoint: the address of the last scaned which to create the index of Inode.
 
-
-* **Inode** (128 bytes)
-
-  ```
-  +-------------------------------------------------------------+
-  |             Inode Table [32 Inode / block]                  |
-  +-----------+---------+------------------+--------------------+
-  | Create[8] | End [8] | BlockMeta [8*13] | Indirect Block [8] |
-  +-----------+---------+------------------+--------------------+
-  | ...       | ...     | ...              | ...                |
-  +-----------+---------+------------------+--------------------+
-  ```
-
-  `Indirect Block` : the address of the lastest `Indirect Block`.
-
-  > Modified by overwritten
-
-* **Indirect Inode Table**
+* **Indirect Inode Table** (512 addrs / block)
 
   ```
-  +--------------------------------------+
-  | Indirect Inode Table [512 / block]   |
-  +--------------------------------------+
-  | address to `Indirect Inode` [8]      |
-  +--------------------------------------+
-  | ...                                  |
-  +--------------------------------------+
+  +------------------------------+
+  | address to `Inode Table` [8] |
+  +------------------------------+
+  | ...                          |
+  +------------------------------+
   ```
 
-* **Indirect Inode** (128 byte)
+
+* **Inode Table** (128 bytes) (Data Area)
 
   ```
-  +----------+-----------+--------+-----------------+-------------------+
-  | Magic[4] | Create[8] | End[4] | BlockMeta[8*13] | Indirect Block[8] |
-  +----------+-----------+--------+-----------------+-------------------+
+  +-------+------+------------------------+-----+
+  | Magic | p[4] | address to `Inode` [8] | ... |
+  +-------+------+------------------------+-----+
   ```
 
-  > `Indirect Inode` can modified by append to Data Area
-
-* **Indirect Block** (128 bytes)
+* **Inode** (128 bytes) (Data Area)
 
   ```
-                        +---------------------+          +---------------+
-                        |      Size Range     |          |    12 * 8     |
-  +-----------+---------+-----------+---------+----------+---------------+
-  | Magic [4] | Ino [4] | Start [8] | End [8] | Prev [8] | BlockMeta [8] |
-  +-----------+---------+-----------+---------+----------+---------------+
+  +-----------+---------+-----------+---------+----------+------------------+
+  | Magic [4] | Ino [4] | Start [8] | End [8] | Prev [8] | BlockMeta [12*8] |
+  +-----------+---------+-----------+---------+----------+------------------+
   ```
 
-  * `Prev` : The address of previous `Indirect Block`
+  * `Prev` : The address of previous `Indirect Block`, `0` means nil.
   * `BlockMeta` : padding [12bit] + length [52bit]
 
 * **Root Directory**
@@ -215,4 +195,4 @@ LFS provides sequence writing and random reading. Every `Volume`  use their own 
   write a new one and modify `Indirect Inode Table`
 
 
-
+go
